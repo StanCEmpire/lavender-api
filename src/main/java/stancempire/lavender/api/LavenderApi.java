@@ -1,20 +1,16 @@
 package stancempire.lavender.api;
 
-import com.google.gson.Gson;
-import com.google.gson.JsonObject;
-import com.google.gson.stream.JsonReader;
 import com.mojang.logging.LogUtils;
 import org.slf4j.Logger;
+import stancempire.lavender.api.common.LavenderClassLoader;
+import stancempire.lavender.api.common.LavenderCommon;
 
 import java.io.*;
 import java.lang.reflect.Method;
 import java.net.MalformedURLException;
 import java.net.URL;
-import java.net.URLClassLoader;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.jar.JarFile;
-import java.util.zip.ZipEntry;
 
 public class LavenderApi
 {
@@ -38,25 +34,19 @@ public class LavenderApi
             throw new RuntimeException("Unable to locate gameDirectory on start-up args!");
         }
 
-        // (1) Create custom using class path so that we
-        // modify the classpath and substitute the system
-        // class loader
-        // (1.1) Get existing classpath
+        LavenderClassLoader lavenderClassLoader = LavenderCommon.COMMON_CLASS_LOADER;
+
+        // (1) Move patched vanilla jar to the
+        // start of the class path.
+        // (1.1) Get existing class path
         String classPathProperty = System.getProperty("java.class.path");
         String[] classPaths = classPathProperty.split(File.pathSeparator);
-        // (1.2) Convert string to URIs
+        // (1.2) Filter class path and re-order as needed
         ArrayList<URL> classPathUrlList = new ArrayList<>();
         String vanillaPatchedPath = null;
+        // (1.2.1) Look for vanilla patched jar and move to the start
         for(String path : classPaths)
         {
-            if(path.contains("vanillaPatched") || path.contains("binApi"))
-            {
-                if(vanillaPatchedPath == null)
-                {
-                    vanillaPatchedPath = path;
-                }
-                continue;
-            }
             URL pathUrl;
             try
             {
@@ -67,71 +57,25 @@ public class LavenderApi
             {
                 throw new RuntimeException();
             }
+            if(path.contains("vanillaPatched") || path.contains("binApi"))
+            {
+                if(vanillaPatchedPath == null)
+                {
+                    vanillaPatchedPath = path;
+                    classPathUrlList.addFirst(pathUrl);
+                }
+                continue;
+            }
             classPathUrlList.add(pathUrl);
         }
         if(vanillaPatchedPath == null)
         {
             throw new RuntimeException("Could not find patched vanilla jar!");
         }
-        // (2) Load Mod Jars into classpath and perform any relevant startup
-        // (2.1) Search for mod jars
-        File modDirectory = gameDirectory.resolve("mods").toFile();
-        if(!modDirectory.exists())
-        {
-            boolean modDirectoriesCreated = modDirectory.mkdirs();
-        }
-        File[] modFiles = modDirectory.listFiles();
-        if(modFiles == null)
-        {
-           modFiles = new File[0];
-        }
-        for(File modFile : modFiles)
-        {
-           // (2.1.1) For mod each candidate, get the modInfo.json
-           // file. Skip if it doesn't exist (not valid mod).
-           try(JarFile modJar = new JarFile(modFile))
-           {
-               ZipEntry modInfo = modJar.getEntry("modInfo.json");
-               if(modInfo == null)
-               {
-                   // Not a valid mod
-                   continue;
-               }
-               InputStream modInfoInputStream = modJar.getInputStream(modInfo);
-               Gson gson = new Gson();
-               JsonReader jsonReader = new JsonReader(new InputStreamReader(modInfoInputStream));
-               JsonObject modInfoJson = gson.fromJson(jsonReader, JsonObject.class);
-               // (2.1.2) validate JSON
-               // (2.1.3) Add mod to class path
-               classPathUrlList.add(modFile.toURI().toURL());
-           }
-           catch(IOException e)
-           {
-               // TODO 2026-10-05: Add better exception handling here
-               throw new RuntimeException(e);
-           }
-        }
-
+        // (1.3) Add class path URLs in order
+        classPathUrlList.forEach(lavenderClassLoader::addUrl);
         // (3) Start game
-        // (3.1) Prepend patched vanilla jar so this is always
-        // first in the classpath order
         try
-        {
-            Path vanillaPatchedPathObj = Path.of(vanillaPatchedPath);
-            classPathUrlList.addFirst(vanillaPatchedPathObj.toUri().toURL());
-        }
-        catch(MalformedURLException e)
-        {
-            // TODO 2026-10-05: Add better exception handling here
-            throw new RuntimeException(e);
-        }
-        // (3.2) Finalise classpath and create custom classloader
-        URL[] classPathUrls = new URL[classPathUrlList.size()];
-        classPathUrlList.toArray(classPathUrls);
-        ClassLoader platformClassLoader = ClassLoader.getPlatformClassLoader();
-        // Set platform class loader as parent to mimic the behaviour
-        // of the system class loader
-        try(URLClassLoader lavenderClassLoader = new URLClassLoader(classPathUrls, platformClassLoader))
         {
             // (3.3) Get Vanilla main class
             // TODO 2026-10-03: Move this entrypoint class reference to a constant or config
@@ -148,11 +92,6 @@ public class LavenderApi
                 logger.error(e.getMessage());
                 throw new RuntimeException("An unhandled error occurred during Minecraft Runtime!");
             }
-        }
-        catch(IOException e)
-        {
-            logger.error("An error occurred in the Lavender class loader, aborting!");
-            return;
         }
         catch(ClassNotFoundException | NoSuchMethodException e)
         {
