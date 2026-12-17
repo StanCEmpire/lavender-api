@@ -1,0 +1,7 @@
+--- a/net/minecraft/client/main/Main.java
++++ b/net/minecraft/client/main/Main.java
+@@ -141,0 +141,4 @@
++       stancempire.lavender.api.common.CommonLifecycleHooks.onGameStart(
++               stancempire.lavender.api.common.GameDistribution.CLIENT,
++               gameDir
++       );
