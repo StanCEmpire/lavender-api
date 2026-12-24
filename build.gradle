@@ -6,10 +6,8 @@ plugins {
 cultivator {
     config {
         minecraftVersion='26.3'
-        cacheDir=project.projectDir.toString() + "/mcCache"
-        devDir=project.projectDir.toString() + "/src/minecraft"
-        patchDir=project.projectDir.toString() + "/src/patch"
-        compileDir=project.projectDir.toString() + "/mcBuildCache"
+        lavenderCachePath='lavenderCache'
+        lavenderWorkingPath='lavenderWork'
     }
 }
 
@@ -26,75 +24,75 @@ java {
     }
 }
 
-// Register custom tasks
-var apiPatchesDirectory = new File(CultivatorConfiguredPaths.patchDirectory.toString() + "/api")
-if(!apiPatchesDirectory.exists())
-{
-    apiPatchesDirectory.mkdirs()
-}
-var apiPatchedDirectory = new File(CultivatorConfiguredPaths.devDirectory.toString() + "/api")
-var applyApiPatchesTask = project.tasks.register("applyApiPatches", ApplyPatchesTask) {
-    group = "lavender-api"
-    baseDirectory = CultivatorTasks.applyBasePatchesTask.get().getPatchedDirectory()
-    patchesDirectory = apiPatchesDirectory
-    patchedDirectory = apiPatchedDirectory
-}
-var generateApiPatchesTask = project.tasks.register("generateApiPatches", GeneratePatchesTask) {
-    group = "lavender-api"
-    directoryA = CultivatorConfiguredPaths.basePatchedDirectory
-    directoryB = apiPatchedDirectory
-    outputDirectory = apiPatchesDirectory
-}
-var compileApiPatchedMinecraft = project.tasks.register("compileApiPatchedMinecraft", JavaCompile) {
-    group = "lavender-api"
-    source = project.fileTree(dir: applyApiPatchesTask.get().getPatchedDirectory(), include: "**/*.java")
-    destinationDirectory = new File(CultivatorConfiguredPaths.compileDirectory.toString() + "/buildApi")
-    classpath = project.configurations.named(CultivatorBuildConstants.MINECRAFT_DEPENDENCIES_CONFIGURATION_NAME).get()
-    options.compilerArgs << "-Xmaxerrs" << "9999999"
-}
-var jarApiPatchedMinecraft = project.tasks.register("jarApiPatchedMinecraft", Jar) {
-    group = "lavender-api"
-    archiveBaseName = "VanillaPatched"
-    destinationDirectory = new File(CultivatorConfiguredPaths.compileDirectory.toString() + "/binApi")
-    from(compileApiPatchedMinecraft.get().getDestinationDirectory())
-    include("**/*.class")
-}
-
-var executeMinectaftTask = project.tasks.register("executeMinecraft", JavaExec) {
-   group = "lavender-api"
-   classpath += sourceSets.api.runtimeClasspath
-   classpath += project.files(jarApiPatchedMinecraft.get().getDestinationDirectory())
-   mainClass = "stancempire.lavender.api.LavenderApi"
-   args += "--gameDir"
-   args += "mcGame"
-   args += "--accessToken"
-   args += "0"
-   args += "--version"
-   args += "26.3"
-}
-
-// Configure sourceSets
-sourceSets {
-    main {
-        java {
-            srcDirs = ['src/main/java']
-            include '**/*.java'
-            compileClasspath += project.configurations.named(CultivatorBuildConstants.MINECRAFT_DEPENDENCIES_CONFIGURATION_NAME).get()
-        }
-    }
-    base {
-        java {
-            srcDirs = [CultivatorConfiguredPaths.basePatchedDirectory.toString()]
-            include '**/*.java'
-            compileClasspath += project.configurations.named(CultivatorBuildConstants.MINECRAFT_DEPENDENCIES_CONFIGURATION_NAME).get()
-        }
-    }
-    api {
-        java {
-            srcDirs = [apiPatchedDirectory.toString()]
-            include '**/*.java'
-            compileClasspath += project.configurations.named(CultivatorBuildConstants.MINECRAFT_DEPENDENCIES_CONFIGURATION_NAME).get()
-            runtimeClasspath += sourceSets.main.runtimeClasspath
-        }
-    }
-}
+// // Register custom tasks
+// var apiPatchesDirectory = new File(stancempire.lavender.cultivator.CultivatorConfiguredPaths.patchDirectory.toString() + "/api")
+// if(!apiPatchesDirectory.exists())
+// {
+//     apiPatchesDirectory.mkdirs()
+// }
+// var apiPatchedDirectory = new File(stancempire.lavender.cultivator.CultivatorConfiguredPaths.devDirectory.toString() + "/api")
+// var applyApiPatchesTask = project.tasks.register("applyApiPatches", tasks.ApplyPatchesTask) {
+//     group = "lavender-api"
+//     baseDirectory = tasks.CultivatorTasks.applyBasePatchesTask.get().getPatchedDirectory()
+//     patchesDirectory = apiPatchesDirectory
+//     patchedDirectory = apiPatchedDirectory
+// }
+// var generateApiPatchesTask = project.tasks.register("generateApiPatches", tasks.GeneratePatchesTask) {
+//     group = "lavender-api"
+//     directoryA = stancempire.lavender.cultivator.CultivatorConfiguredPaths.basePatchedDirectory
+//     directoryB = apiPatchedDirectory
+//     outputDirectory = apiPatchesDirectory
+// }
+// var compileApiPatchedMinecraft = project.tasks.register("compileApiPatchedMinecraft", JavaCompile) {
+//     group = "lavender-api"
+//     source = project.fileTree(dir: applyApiPatchesTask.get().getPatchedDirectory(), include: "**/*.java")
+//     destinationDirectory = new File(stancempire.lavender.cultivator.CultivatorConfiguredPaths.compileDirectory.toString() + "/buildApi")
+//     classpath = project.configurations.named(stancempire.lavender.cultivator.CultivatorBuildConstants.MINECRAFT_DEPENDENCIES_CONFIGURATION_NAME).get()
+//     options.compilerArgs << "-Xmaxerrs" << "9999999"
+// }
+// var jarApiPatchedMinecraft = project.tasks.register("jarApiPatchedMinecraft", Jar) {
+//     group = "lavender-api"
+//     archiveBaseName = "VanillaPatched"
+//     destinationDirectory = new File(stancempire.lavender.cultivator.CultivatorConfiguredPaths.compileDirectory.toString() + "/binApi")
+//     from(compileApiPatchedMinecraft.get().getDestinationDirectory())
+//     include("**/*.class")
+// }
+//
+// var executeMinectaftTask = project.tasks.register("executeMinecraft", JavaExec) {
+//    group = "lavender-api"
+//    classpath += sourceSets.api.runtimeClasspath
+//    classpath += project.files(jarApiPatchedMinecraft.get().getDestinationDirectory())
+//    mainClass = "stancempire.lavender.api.LavenderApi"
+//    args += "--gameDir"
+//    args += "mcGame"
+//    args += "--accessToken"
+//    args += "0"
+//    args += "--version"
+//    args += "26.3"
+// }
+//
+// // Configure sourceSets
+// sourceSets {
+//     main {
+//         java {
+//             srcDirs = ['src/main/java']
+//             include '**/*.java'
+//             compileClasspath += project.configurations.named(stancempire.lavender.cultivator.CultivatorBuildConstants.MINECRAFT_DEPENDENCIES_CONFIGURATION_NAME).get()
+//         }
+//     }
+//     base {
+//         java {
+//             srcDirs = [stancempire.lavender.cultivator.CultivatorConfiguredPaths.basePatchedDirectory.toString()]
+//             include '**/*.java'
+//             compileClasspath += project.configurations.named(stancempire.lavender.cultivator.CultivatorBuildConstants.MINECRAFT_DEPENDENCIES_CONFIGURATION_NAME).get()
+//         }
+//     }
+//     api {
+//         java {
+//             srcDirs = [apiPatchedDirectory.toString()]
+//             include '**/*.java'
+//             compileClasspath += project.configurations.named(stancempire.lavender.cultivator.CultivatorBuildConstants.MINECRAFT_DEPENDENCIES_CONFIGURATION_NAME).get()
+//             runtimeClasspath += sourceSets.main.runtimeClasspath
+//         }
+//     }
+// }

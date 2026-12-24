@@ -12,3 +12,6 @@ src/minecraft
 mcGame
 # Base Patch
 src/patch/base
+# Lavender Files
+lavenderCache
+lavenderWork
